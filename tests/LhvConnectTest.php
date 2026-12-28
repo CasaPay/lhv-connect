@@ -8,6 +8,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use GuzzleHttp\Handler\MockHandler;
 use Swiftmade\LhvConnect\LhvConnect;
+use Swiftmade\LhvConnect\LhvConnectClient;
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Exception\RequestException;
 
@@ -70,5 +71,41 @@ class LhvConnectTest extends TestCase
 
         $this->expectException(ServerException::class);
         $connect->sendHeartbeat();
+    }
+
+    /**
+     * Guzzle defaults both timeouts to 0, which means wait forever. An
+     * unresponsive LHV endpoint then holds the request open until the CALLER is
+     * killed from outside, taking everything else in that process with it.
+     * These must always be set to something finite.
+     */
+    public function test_requests_always_carry_a_timeout()
+    {
+        $client = new LhvConnectClient([
+            'url' => 'https://connect.prelive.lhv.eu',
+            'cert' => [
+                'path' => __DIR__ . '/test_cert.p12',
+                'password' => 'changeit',
+            ],
+        ]);
+
+        $this->assertSame(20, $client->getConfig('timeout'));
+        $this->assertSame(5, $client->getConfig('connect_timeout'));
+    }
+
+    public function test_timeouts_can_be_overridden_per_account()
+    {
+        $client = new LhvConnectClient([
+            'url' => 'https://connect.prelive.lhv.eu',
+            'cert' => [
+                'path' => __DIR__ . '/test_cert.p12',
+                'password' => 'changeit',
+            ],
+            'timeout' => 45,
+            'connect_timeout' => 10,
+        ]);
+
+        $this->assertSame(45, $client->getConfig('timeout'));
+        $this->assertSame(10, $client->getConfig('connect_timeout'));
     }
 }
